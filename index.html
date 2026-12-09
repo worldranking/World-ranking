@@ -227,13 +227,16 @@ const FIREBASE_CONFIG={
   function init(){
     if(ready)return ready;
     ready=(async()=>{
-      if(!window.firebase||String(FIREBASE_CONFIG.apiKey).startsWith('PASTE'))return null;
+      if(!window.firebase){window.__wrErr='firebase-scripts-blocked';return null}
+      if(String(FIREBASE_CONFIG.apiKey).startsWith('PASTE'))return null;
       firebase.initializeApp(FIREBASE_CONFIG);
       const auth=firebase.auth();
       await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
       if(!auth.currentUser)await auth.signInAnonymously();
-      return {auth,fs:firebase.firestore()};
-    })().catch(e=>{console.warn('Firebase not ready:',e);return null});
+      const fs=firebase.firestore();
+      try{fs.settings({experimentalForceLongPolling:true,merge:true})}catch(e){}
+      return {auth,fs};
+    })().catch(e=>{console.warn('Firebase not ready:',e);window.__wrErr=(e&&(e.code||e.message))||'connect-failed';return null});
     return ready;
   }
   const snap=s=>({exists:s.exists,data:()=>s.data()});
@@ -515,7 +518,7 @@ function getProfile(){try{const p=JSON.parse(localStorage.getItem('wys-profile')
 async function saveRecord(prof,extra,isRetake){
   if(!prof)return;
   try{
-    const db=dbP&&await Promise.race([dbP,new Promise(r=>setTimeout(()=>r(null),8000))]);
+    const db=dbP&&await Promise.race([dbP,new Promise(r=>setTimeout(()=>r(null),20000))]);
     const user=db&&userP&&await userP;
     if(!db||!user)return;
     const id=await user.id(),ref=db.doc('retakes/'+id);
@@ -536,7 +539,7 @@ const within=(p,ms,v)=>Promise.race([p||Promise.resolve(v),new Promise(r=>setTim
 async function detectSave(){
   if(canSave!==null)return canSave;
   try{
-    const db=await within(dbP,4000,null);const u=db&&await within(userP,3000,null);
+    const db=await within(dbP,15000,null);const u=db&&await within(userP,5000,null);
     if(!db||!u)canSave=false;
     else{let w=null;try{w=await u.can('data.write')}catch(e){}canSave=w!==false}
   }catch(e){canSave=false}
@@ -591,8 +594,9 @@ document.getElementById('fbForm').addEventListener('submit',async e=>{
   btn.disabled=true;fbStatus.textContent=t('fbSending');
   let ok=false;
   try{
-    const db=dbP&&await Promise.race([dbP,new Promise(r=>setTimeout(()=>r(null),8000))]);
+    const db=dbP&&await Promise.race([dbP,new Promise(r=>setTimeout(()=>r(null),20000))]);
     const user=db&&userP&&await userP;
+    if(!db||!user)window.__wrErr=window.__wrErr||'timeout';
     if(db&&user){
       const id=await user.id(),ref=db.doc('feedback/'+id);
       let items=[];try{const s=await ref.get();if(s.exists&&Array.isArray(s.data().items))items=s.data().items.slice()}catch(x){}
@@ -601,10 +605,10 @@ document.getElementById('fbForm').addEventListener('submit',async e=>{
       await ref.set({name:pr?pr.firstName+' '+pr.lastName:'',email:pr?pr.email:'',items:items.slice(-50)});
       ok=true;
     }
-  }catch(x){ok=false}
+  }catch(x){ok=false;window.__wrErr=(x&&(x.code||x.message))||'write-failed'}
   btn.disabled=false;
   if(ok){fbStatus.classList.add('ok');fbStatus.textContent=t('fbOk');document.getElementById('fbText').value='';stars=0;drawStars()}
-  else{fbStatus.classList.add('bad');fbStatus.textContent=t('fbFail')}
+  else{fbStatus.classList.add('bad');fbStatus.textContent=t('fbFail')+(window.__wrErr?' ['+window.__wrErr+']':'')}
 });
 const _applyStatic=applyStatic;
 function drawSup(){document.getElementById('supBtn').innerHTML=TIP_LINK?'<a class="btn pri" href="'+esc(TIP_LINK)+'" target="_blank" rel="noopener">'+esc(t('supBtn'))+'</a>':'<span class="btn pri off" aria-disabled="true">'+esc(t('supOff'))+'</span>'}
