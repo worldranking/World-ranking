@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World Ranking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Inter:wght@400;500;600&family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, curious, a little ceremonial — a mirror, not a verdict.
+   IDEA: a census card handed to one person out of eight billion.
+   PICTURE: a bell curve of scores with you marked on it, plus plain statistics.
+   COLOUR and TYPE: white / deep plum ink, plum support, coral accent; Sora display + Inter.
+   LAYOUT: one centered column: live counter, start button, quiz, then statistics. */
+:root{color-scheme:light dark;--bg:light-dark(#fff8fc,#0f0a1f);--ink:light-dark(#1d1030,#f7f0ff);--plum:light-dark(#6d28d9,#b794ff);--acc:light-dark(#ff2d78,#ff5c96);--sun:#ffc83d;--teal:light-dark(#0ea5a4,#2dd4bf);--mut:light-dark(#5e4f75,#b6a8cc);--line:light-dark(#f1dcef,#3a2560);--card:light-dark(#ffffff,#1c1236);--grad:linear-gradient(110deg,#6d28d9,#c026d3 45%,#ff2d78 75%,#ff8a3d);--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(900px 500px at 100% 30%,color-mix(in srgb,#c026d3 14%,transparent),transparent 70%),radial-gradient(800px 500px at 0% 90%,color-mix(in srgb,#0ea5a4 12%,transparent),transparent 70%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.55 Inter,Cairo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Cairo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+.quiz{scroll-margin-top:20px}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:radial-gradient(600px 300px at 85% 10%,rgba(255,200,61,.45),transparent 70%),radial-gradient(500px 300px at 10% 100%,rgba(45,212,191,.35),transparent 70%),var(--grad);color:var(--on)}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;text-align:center;justify-items:center}
+.top .live{padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,.3);width:100%;max-width:820px}
+.top h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+.top p{margin:12px auto 0;max-width:56ch;color:#fff3fb}
+.live small{display:block;font-size:14px;color:#fff3fb;font-weight:600}
+.pop{font-family:Sora,sans-serif;font-weight:800;font-size:clamp(36px,9vw,96px);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1;text-shadow:0 4px 24px rgba(60,0,80,.35)}
+.live .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--sun);box-shadow:0 0 12px var(--sun);margin-right:8px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.stats{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;margin-top:10px;font-size:14px;color:#fff3fb}
+.disc{display:inline-block;margin:16px auto 0!important;padding:8px 16px;border-radius:12px;background:rgba(255,255,255,.18);font-size:15px;font-weight:600;max-width:60ch}
+.res .disc2{margin-top:14px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--teal) 12%,transparent);font-size:14px;font-weight:600;color:var(--ink)}
+.go{display:inline-flex;align-items:center;gap:10px;min-height:56px;margin-top:26px;padding:14px 32px;border-radius:999px;background:#fff;color:#a21caf;font:800 18px Sora,sans-serif;text-decoration:none;box-shadow:0 12px 30px -10px rgba(40,0,60,.6);transition:transform .15s}
+.go:hover{transform:translateY(-2px)}
+.go:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.lang{display:inline-flex;align-items:center;gap:10px;margin-top:16px;font-size:14px;font-weight:600;color:#fff3fb}
+.lang select{font:600 15px Inter,Cairo,sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;cursor:pointer}
+.lang select option{color:#1d1030}
+.lang select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.stats b{color:var(--sun);font-variant-numeric:tabular-nums}
+</style>
+<header class="band top">
+  <div class="wrap">
+    <div class="live" aria-live="off">
+      <small><span class="dot"></span><span data-i18n="popLabel">World population right now</span></small>
+      <div class="pop" id="pop" dir="ltr">8,3…</div>
+      <div class="stats">
+        <span><span data-i18n="grow1">Growing by</span> <b id="ps">~2.2</b> <span data-i18n="grow2">people per second</span></span>
+        <span><b id="since">0</b> <span data-i18n="since">added since you opened this page</span></span>
+      </div>
+      <label class="lang"><span data-i18n="lang">Language</span>
+        <select id="langSel"><option value="en">English</option><option value="ar">العربية</option></select>
+      </label>
+    </div>
+    <div>
+      <h1 data-i18n="h1">Where do you stand among everyone alive?</h1>
+      <p data-i18n="intro">Two levels of ten questions, each built on a trait psychologists have studied for decades. Level 1 tells you which billion you are in. Level 2 reveals your exact place among everyone alive.</p>
+      <p class="disc" data-i18n="disc">These questions are just for fun. They don't mean anything in life and they don't define who you are.</p>
+      <a class="go" href="#quiz" id="go"><span data-i18n="go">Start the questions</span> <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+</header>
+
+<style>
+.main[hidden]{display:none}
+.main .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;max-width:780px}
+.side{text-align:center}
+.quiz{background:var(--card);border:2px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,var(--grad) border-box;border-radius:22px;box-shadow:0 20px 50px -20px rgba(192,38,211,.45);padding:clamp(20px,3vw,36px);min-height:460px}
+.prog{display:flex;justify-content:space-between;font-size:14px;color:var(--mut);margin-bottom:8px}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:22px}
+.bar i{display:block;height:100%;background:var(--grad);transition:width .3s}
+.tag{display:inline-block;font-size:13px;color:#fff;font-weight:600;background:var(--grad);padding:3px 12px;border-radius:999px}
+.quiz h2{font-size:clamp(22px,2.6vw,28px);margin:6px 0 20px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:start;min-height:52px;padding:12px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);transition:border-color .15s,transform .15s}
+.opt:hover{border-color:var(--plum);transform:translateX(3px)}
+.opt.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card));box-shadow:0 6px 18px -8px var(--acc)}
+.opt.on kbd{background:var(--acc);border-color:var(--acc);color:#fff}
+.opt kbd{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:var(--card);border:1px solid var(--line);font:600 13px Inter,sans-serif;color:var(--mut)}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:20px;gap:12px;flex-wrap:wrap}
+.btn{min-height:44px;padding:10px 20px;border-radius:999px;border:1.5px solid var(--plum);background:transparent;color:var(--plum);font-weight:600}
+.btn.pri{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 20px -8px #c026d3}
+.btn:disabled{opacity:.4;cursor:default}
+a.btn,span.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.pay{padding:6px 0}.pay h2{margin:10px 0 6px}.pay>p{color:var(--mut);margin:0 0 18px;font-size:15px}
+.fm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.fm label{display:grid;gap:6px;font-size:14px;font-weight:600}.fm .full{grid-column:1/-1}
+.fm input,.fm select{font:16px Inter,sans-serif;min-height:46px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.fm input:focus,.fm select:focus{border-color:var(--plum);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--plum) 25%,transparent)}
+.pay2{text-align:center}.pay2 .price{font:800 clamp(48px,9vw,80px)/1 Sora,sans-serif;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;margin:14px 0 8px}.pay2 p{color:var(--mut);max-width:46ch;margin:0 auto 20px}.pay2 .acts{display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto}.off{opacity:.55;cursor:not-allowed}
+.consent{display:flex!important;grid-template-columns:none!important;align-items:flex-start;gap:10px!important;font-weight:500!important;cursor:pointer}
+.consent input{width:22px;height:22px;min-height:0!important;margin:1px 0 0;flex:none;accent-color:var(--acc)}
+.err{color:var(--acc);font-size:14px;min-height:1.3em;margin-top:10px}.priv{font-size:13px;color:var(--mut);margin-top:12px}
+@media(max-width:520px){.fm{grid-template-columns:minmax(0,1fr)}}
+.hint{font-size:13px;color:var(--mut)}
+.side h3{font-size:22px;margin-bottom:6px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.side p{margin:0 0 14px;color:var(--mut);font-size:15px}
+.side[hidden]{display:none}
+.side .fig{position:relative;height:240px;margin:4px 0 18px}
+.side .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;text-align:start}
+.sg div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.sg b{display:block;font:800 clamp(20px,3.4vw,26px)/1.15 Sora,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sg small{color:var(--mut);font-size:14px}
+@media(max-width:480px){.sg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band main" id="main" hidden>
+  <div class="wrap">
+    <section class="quiz" id="quiz" aria-live="polite"></section>
+    <aside class="side" id="stats" hidden>
+      <h3 data-i18n="statsH">Your statistics</h3>
+      <p data-i18n="statsP">How your score compares with everyone alive.</p>
+      <div class="fig" id="curveBox"><svg id="curve" dir="ltr" role="img" aria-label="Bell curve of scores with your position marked"></svg></div>
+      <div class="sg" id="sg"></div>
+    </aside>
+  </div>
+</main>
+
+<style>
+.qs{border-top:1px solid var(--line)}
+.qs h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:8px}
+.qs .lead{color:var(--mut);max-width:70ch;margin:0 0 24px}
+.qs ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;counter-reset:q}
+.qs li{counter-increment:q;border:1px solid var(--line);border-radius:16px;padding:18px 20px 18px 64px;position:relative}
+.qs li::before{content:counter(q);position:absolute;left:18px;top:16px;font:800 28px Sora,sans-serif;color:var(--acc)}
+.qs li b{display:block;font-size:16px;margin-bottom:4px}
+.qs li span{display:block;font-size:14px;color:var(--plum);font-weight:600;margin-bottom:6px}
+.qs li p{margin:0;font-size:15px;color:var(--mut)}
+.note{margin-top:28px;padding:18px 20px;border-radius:14px;background:var(--card);border-left:4px solid var(--teal);font-size:14px;color:var(--mut);max-width:900px}
+footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
+footer a{color:var(--plum)}
+</style>
+<section class="band qs">
+  <div class="wrap">
+    <div class="note" style="margin-top:0"><b data-i18n="noteB">How your rank is worked out.</b> <span data-i18n="noteT"></span></div>
+  </div>
+</section>
+
+<style>
+.fb{border-top:1px solid var(--line)}
+.fb{padding-block:28px!important}
+.fb .wrap{max-width:560px;position:relative;left:-80px}
+@media(max-width:760px){.fb .wrap{left:0}}
+.fb h2{font-size:22px;margin-bottom:4px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.fb>.wrap>p{color:var(--mut);margin:0 0 12px;font-size:14px}
+.fbcard{background:var(--card);border:2px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,var(--grad) border-box;border-radius:16px;padding:16px 18px;display:grid;gap:10px}
+.fbcard label{font-weight:600;font-size:14px;display:grid;gap:6px}
+.stars{display:flex;gap:6px;flex-wrap:wrap}
+.star{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;line-height:1;color:var(--line);transition:transform .15s}
+.star.on{color:var(--sun);border-color:var(--sun);background:color-mix(in srgb,var(--sun) 15%,var(--bg))}
+.star:hover{transform:translateY(-2px)}
+.fbcard textarea{font:16px/1.5 Inter,Cairo,sans-serif;min-height:72px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.fbcard textarea:focus{border-color:var(--plum);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--plum) 25%,transparent)}
+.fbrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.fbmsg{font-size:14px;font-weight:600}
+.fbmsg.ok{color:var(--teal)}.fbmsg.bad{color:var(--acc)}
+</style>
+<style>
+.sup{padding-block:28px 0!important}
+.sup .wrap{max-width:560px;position:relative;left:-80px}
+@media(max-width:760px){.sup .wrap{left:0}}
+.supcard{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;border-radius:16px;background:linear-gradient(110deg,color-mix(in srgb,#ffc83d 22%,var(--card)),color-mix(in srgb,#ff2d78 14%,var(--card)));border:1px solid var(--line)}
+.supcard b{display:block;font:800 18px Sora,Cairo,sans-serif}
+.supcard span{font-size:14px;color:var(--mut)}
+</style>
+<section class="band sup" id="support">
+  <div class="wrap">
+    <div class="supcard">
+      <div><b data-i18n="supH">Enjoying World Ranking?</b><span data-i18n="supP">Support us with a small tip to keep the website growing.</span></div>
+      <span id="supBtn"></span>
+    </div>
+  </div>
+</section>
+
+<section class="band fb" id="feedback">
+  <div class="wrap">
+    <h2 data-i18n="fbH">Send us your feedback</h2>
+    <p data-i18n="fbP">Tell us what you liked, what was confusing, or what we should add.</p>
+    <form class="fbcard" id="fbForm" novalidate>
+      <div><span style="font-weight:600;font-size:14px" data-i18n="fbRate">How would you rate the website?</span>
+        <div class="stars" id="stars" role="radiogroup"></div></div>
+      <label><span data-i18n="fbMsg">Your message</span><textarea id="fbText" maxlength="2000"></textarea></label>
+      <div class="fbrow"><span class="fbmsg" id="fbStatus" role="status"></span><button type="submit" class="btn pri" id="fbSend" data-i18n="fbSend">Send feedback</button></div>
+    </form>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span data-i18n="foot">Live population is interpolated from UN World Population Prospects 2024 (8,300,678,395 on 1 July 2026; 8,369,094,344 on 1 July 2027).</span>
+    <a href="https://population.un.org/wpp/" data-i18n="footLink">UN World Population Prospects</a>
+  </div>
+</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ==== STEP 1: paste your Firebase web app config here (see README.md) ==== */
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyB9hhjdNQSa4wVHpYsKKNZzcPK_qHJytzQ",
+  authDomain:"the-worldranking.firebaseapp.com",
+  projectId:"the-worldranking",
+  storageBucket:"the-worldranking.firebasestorage.app",
+  messagingSenderId:"366981389966",
+  appId:"1:366981389966:web:e44e9a531eed0ee513b3df"
+};
+/* Connects the quiz to Firebase. Each visitor gets an anonymous id, so they can save and update their own record only. */
+(function(){
+  let ready=null;
+  function init(){
+    if(ready)return ready;
+    ready=(async()=>{
+      if(!window.firebase||String(FIREBASE_CONFIG.apiKey).startsWith('PASTE'))return null;
+      firebase.initializeApp(FIREBASE_CONFIG);
+      const auth=firebase.auth();
+      await new Promise(r=>{const off=auth.onAuthStateChanged(()=>{off();r()})});
+      if(!auth.currentUser)await auth.signInAnonymously();
+      return {auth,fs:firebase.firestore()};
+    })().catch(e=>{console.warn('Firebase not ready:',e);return null});
+    return ready;
+  }
+  const snap=s=>({exists:s.exists,data:()=>s.data()});
+  window.claude={use:async name=>{
+    const f=await init();if(!f)return null;
+    if(name==='db')return{
+      doc:p=>{const r=f.fs.doc(p);return{get:async()=>snap(await r.get()),set:d=>r.set(d)}},
+      collection:p=>({get:async()=>{const q=await f.fs.collection(p).get();return{docs:q.docs.map(snap)}}})
+    };
+    if(name==='user')return{id:async()=>f.auth.currentUser.uid,isOwner:async()=>false,can:async()=>true};
+    return null;
+  }};
+})();
+</script>
+<script>
+{
+const QS={
+en:{L1:[
+ {t:"Literacy",q:"Can you read and write at least one language?",o:["No, I can't read or write","I can read a little, but not write","I can read and write simple things","Yes, I read and write comfortably","Yes, fluently, in more than one language"]},
+ {t:"Education",q:"Do you think the education you received has made you able to face life's challenges?",o:["I didn't get any education","Very little — it hasn't helped me much","Somewhat, but I'm missing a lot","Mostly yes","Yes, completely — I feel well prepared"]},
+ {t:"Languages",q:"Do you speak two or more languages?",o:["I only speak one language","I know a few words of another language","I can hold a simple conversation in a second language","I speak two languages well","I speak three or more languages well"]},
+ {t:"Computer skills",q:"Do you know how to use a computer?",o:["I have never used one","I've tried, but I need help with everything","I can do basic things like browsing","I use one confidently for work or study","I'm very skilled — I can solve most computer problems"]},
+ {t:"Using A.I.",q:"Do you use A.I. in your daily activities?",o:["I don't know what A.I. is","I know about it but have never used it","I've tried it a few times","I use it every week","I use it every day to help me"]},
+ {t:"Living environment",q:"Are you happy with your current living environment?",o:["Not at all — it's unsafe or very hard","Mostly unhappy","It's okay","Mostly happy","Very happy — it's safe and comfortable"]},
+ {t:"Work",q:"Are you happy with your work?",o:["I don't have work and I need it","I really dislike my work","It's okay","I mostly enjoy it","I love my work"]},
+ {t:"Life satisfaction",q:"Do you feel good about your current life and appreciate it?",o:["Not at all","Rarely","Sometimes","Most of the time","Always — I'm grateful for my life"]},
+ {t:"Loved ones",q:"Are you surrounded by your loved ones?",o:["No, I'm alone","Rarely — they're far away","Some of them, sometimes","Yes, most of the time","Yes, always — they're close to me"]},
+ {t:"Family appreciation",q:"Do you feel appreciation for your family?",o:["Not at all","Rarely","Sometimes","Most of the time","Very much — I'm thankful for them"]}
+],L2:[
+ {t:"Chronic illness",q:"Do you have any chronic diseases?",o:["Yes, several serious ones","Yes, one serious one","Yes, but it's well controlled","A minor one only","No, none"]},
+ {t:"Vaccination",q:"Did you get the essential vaccinations?",o:["No, none","Very few","Some of them","Most of them","Yes, all of them"]},
+ {t:"Weight",q:"Have you faced morbid obesity?",o:["Yes, right now, and it affects my health a lot","Yes, right now","I did in the past","I've been close to it","No, never"]},
+ {t:"Independence",q:"Do you need help with your daily routine (eating, drinking, using the toilet)?",o:["Yes, with all of it","Yes, with most of it","With some things","Rarely","No, I do everything myself"]},
+ {t:"Habits",q:"Do you smoke, drink alcohol or eat fast food?",o:["Yes, all of them, often","Two of them, often","One of them, often","Only sometimes","None of them"]},
+ {t:"Personal space",q:"At home, do you have your own private bed and desk?",o:["No bed or desk of my own","I share a bed and have no desk","My own bed, but no desk","My own bed and a shared desk","Yes, my own bed and my own desk"]},
+ {t:"Family support",q:"Does your family do their best to make your life better?",o:["Not at all","Rarely","Sometimes","Most of the time","Always"]},
+ {t:"Family nearby",q:"Do you miss one or more members of your family (because they are far away or have passed away)?",o:["Yes, very much — several of them","Yes, very much — one of them","Sometimes","A little","No, my family is with me"]},
+ {t:"Income",q:"Is your income enough for the life you want?",o:["I have no income","It's not enough even for the basics","It covers the basics only","It covers most of what I want","Yes, it's more than enough"]},
+ {t:"Debt",q:"Are your loans bigger than your income and savings?",o:["Yes, much bigger","Yes, a little bigger","About the same","No, they're smaller","I have no loans"]},
+ {t:"Helping family",q:"Are you able to help your family with money?",o:["No, I depend on them","No, I can't help","Rarely, small amounts","Often","Yes, regularly and comfortably"]}
+]},
+ar:{L1:[
+ {t:"القراءة والكتابة",q:"هل تستطيع القراءة والكتابة بلغة واحدة على الأقل؟",o:["لا، لا أستطيع القراءة ولا الكتابة","أقرأ قليلًا لكن لا أكتب","أقرأ وأكتب أشياء بسيطة","نعم، أقرأ وأكتب بسهولة","نعم، بطلاقة، وبأكثر من لغة"]},
+ {t:"التعليم",q:"هل تعتقد أن التعليم الذي حصلت عليه جعلك قادرًا على مواجهة تحديات الحياة؟",o:["لم أحصل على أي تعليم","قليل جدًا — لم يفدني كثيرًا","إلى حدّ ما، لكن ينقصني الكثير","نعم في الغالب","نعم تمامًا — أشعر أنني مستعد جيدًا"]},
+ {t:"اللغات",q:"هل تتحدث لغتين أو أكثر؟",o:["أتحدث لغة واحدة فقط","أعرف بضع كلمات من لغة أخرى","أستطيع إجراء محادثة بسيطة بلغة ثانية","أتحدث لغتين بشكل جيد","أتحدث ثلاث لغات أو أكثر بشكل جيد"]},
+ {t:"مهارات الكمبيوتر",q:"هل تعرف كيف تستخدم الكمبيوتر؟",o:["لم أستخدمه أبدًا","جرّبت، لكنني أحتاج مساعدة في كل شيء","أستطيع القيام بأشياء بسيطة مثل تصفح الإنترنت","أستخدمه بثقة في العمل أو الدراسة","ماهر جدًا — أستطيع حل معظم مشاكل الكمبيوتر"]},
+ {t:"استخدام الذكاء الاصطناعي",q:"هل تستخدم الذكاء الاصطناعي في أنشطتك اليومية؟",o:["لا أعرف ما هو الذكاء الاصطناعي","أعرفه لكنني لم أستخدمه أبدًا","جرّبته بضع مرات","أستخدمه كل أسبوع","أستخدمه كل يوم ليساعدني"]},
+ {t:"بيئة المعيشة",q:"هل أنت سعيد ببيئة معيشتك الحالية؟",o:["إطلاقًا — غير آمنة أو صعبة جدًا","غير سعيد في الغالب","مقبولة","سعيد في الغالب","سعيد جدًا — آمنة ومريحة"]},
+ {t:"العمل",q:"هل أنت سعيد بعملك؟",o:["ليس لدي عمل وأنا بحاجة إليه","لا أحب عملي إطلاقًا","مقبول","أستمتع به في الغالب","أحب عملي كثيرًا"]},
+ {t:"الرضا عن الحياة",q:"هل تشعر بالرضا والتقدير لحياتك الحالية؟",o:["إطلاقًا","نادرًا","أحيانًا","معظم الوقت","دائمًا — أنا ممتن لحياتي"]},
+ {t:"الأحباء",q:"هل أنت محاط بأحبائك؟",o:["لا، أنا وحيد","نادرًا — هم بعيدون","بعضهم، أحيانًا","نعم، معظم الوقت","نعم، دائمًا — هم قريبون مني"]},
+ {t:"تقدير العائلة",q:"هل تشعر بالتقدير لعائلتك؟",o:["إطلاقًا","نادرًا","أحيانًا","معظم الوقت","كثيرًا جدًا — أنا ممتن لهم"]}
+],L2:[
+ {t:"الأمراض المزمنة",q:"هل تعاني من أي أمراض مزمنة؟",o:["نعم، عدة أمراض خطيرة","نعم، مرض خطير واحد","نعم، لكنه تحت السيطرة","مرض بسيط فقط","لا، لا أعاني من أي مرض"]},
+ {t:"التطعيمات",q:"هل حصلت على التطعيمات الأساسية؟",o:["لا، لم أحصل على أي منها","القليل جدًا","بعضها","معظمها","نعم، جميعها"]},
+ {t:"الوزن",q:"هل عانيت من السمنة المفرطة؟",o:["نعم، الآن، وتؤثر على صحتي كثيرًا","نعم، حاليًا","عانيت منها في الماضي","اقتربت منها","لا، أبدًا"]},
+ {t:"الاستقلالية",q:"هل تحتاج إلى مساعدة في روتينك اليومي (الأكل، الشرب، استخدام الحمام)؟",o:["نعم، في كل شيء","نعم، في معظمه","في بعض الأشياء","نادرًا","لا، أفعل كل شيء بنفسي"]},
+ {t:"العادات",q:"هل تدخن أو تشرب الكحول أو تأكل الوجبات السريعة؟",o:["نعم، جميعها وبكثرة","اثنان منها وبكثرة","واحد منها وبكثرة","أحيانًا فقط","لا شيء منها"]},
+ {t:"المساحة الخاصة",q:"هل لديك في منزلك سرير ومكتب خاصان بك؟",o:["لا سرير ولا مكتب خاص بي","أتشارك السرير وليس لدي مكتب","سرير خاص بي لكن بدون مكتب","سرير خاص بي ومكتب مشترك","نعم، سرير ومكتب خاصان بي"]},
+ {t:"دعم العائلة",q:"هل تبذل عائلتك قصارى جهدها لتجعل حياتك أفضل؟",o:["إطلاقًا","نادرًا","أحيانًا","معظم الوقت","دائمًا"]},
+ {t:"قرب العائلة",q:"هل تفتقد فردًا أو أكثر من عائلتك (لأنهم بعيدون أو رحلوا)؟",o:["نعم، كثيرًا — عدة أفراد","نعم، كثيرًا — فرد واحد","أحيانًا","قليلًا","لا، عائلتي معي"]},
+ {t:"الدخل",q:"هل دخلك كافٍ للحياة التي تريدها؟",o:["ليس لدي دخل","لا يكفي حتى للأساسيات","يغطي الأساسيات فقط","يغطي معظم ما أريد","نعم، أكثر من كافٍ"]},
+ {t:"الديون",q:"هل قروضك أكبر من دخلك ومدخراتك؟",o:["نعم، أكبر بكثير","نعم، أكبر قليلًا","تقريبًا متساوية","لا، أصغر منها","ليس لدي قروض"]},
+ {t:"مساعدة العائلة",q:"هل تستطيع مساعدة عائلتك ماليًا؟",o:["لا، أنا أعتمد عليهم","لا، لا أستطيع المساعدة","نادرًا، بمبالغ صغيرة","غالبًا","نعم، بانتظام وبسهولة"]}
+]}};
+const T={
+en:{popLabel:"World population right now",grow1:"Growing by",grow2:"people per second",since:"added since you opened this page",lang:"Language",supH:"Enjoying World Ranking?",supP:"Support us with a small tip to keep the website growing.",supBtn:"Support us ♥",supOff:"Support link coming soon",
+fbH:"Send us your feedback",fbP:"Tell us what you liked, what was confusing, or what we should add.",fbRate:"How would you rate the website?",fbMsg:"Your message",fbSend:"Send feedback",fbEmpty:"Please write a message first.",fbOk:"Thank you! Your feedback was sent.",fbFail:"Sorry, your feedback could not be sent from here.",fbSending:"Sending…",starAria:"{0} out of 5",
+disc:"These questions are just for fun. They don't mean anything in life and they don't define who you are.",
+h1:"Where do you stand among everyone alive?",intro:"Two levels of questions about your education, skills, happiness, health, family and money. Level 1 tells you which billion you are in. Level 2 reveals your exact place among everyone alive.",go:"Start the questions",
+statsH:"Your statistics",statsP:"How your score compares with everyone alive.",curveAria:"Bell curve of scores with your position marked",
+noteB:"How your rank is worked out.",noteT:"Each answer scores 0 to 4. Level 1 gives a total out of 40, compared to an assumed bell curve (average 24, spread 6.5). Level 2 adds eleven more questions for a total out of 84 (average 50, spread 11.5). Your position on the curve becomes a percentile, which is applied to the live world population. This is a reflection tool for fun and self-awareness, not a clinical test or a real measurement of anyone's worth. Your details and answers are saved for the creator of this website.",
+foot:"Live population is interpolated from UN World Population Prospects 2024 (8,300,678,395 on 1 July 2026; 8,369,094,344 on 1 July 2027).",footLink:"UN World Population Prospects",
+level:"Level {0}",qOf:"Question {0} of {1}",answered:"{0} answered",answersAria:"Answers",hintChoose:"Choose an answer (or press 1–5)",hintConfirm:"Press Confirm or Enter to lock it in",back:"Back",confirm:"Confirm",confirmSee:"Confirm & see my result",
+avg:"Average",you:"You ({0})",higher:"People who scored higher than you",lower:"People you scored higher than",above:"Points above the estimated average of {0}",below:"Points below the estimated average of {0}",chance:"Chance a random person scores higher than you",
+tag1:"Level 1 result: your billion",tag2:"Level 2 result: your exact world rank",between:"somewhere between {0} and {1}, ",outOf:"out of {0} people alive right now — you are ahead of <b>{1}</b> of them.",unlock:"Complete Level 2 to unlock your exact position.",
+scoreBoth:"Score, both levels",yourScore:"Your score",ofHumanity:"Of humanity",percentile:"Percentile",top:"top {0}%",traitBy:"Area by area",strongest:"Your strongest:",grow:"Room to grow:",notFixed:"Many of these things can change over time, and none of them decide your worth.",
+retake2:"Retake Level 2 ($0.99)",retake1:"Retake Level 1",retakeUsed:"Level 1 retake used",startL2:"Start Level 2 →",copy:"Copy my result",usedHint:"You have used your one Level 1 retake.",copied:"Copied",copyFail:"Copy not allowed here",
+share:"My world rank on \"World Ranking\": {0} of {1} people ({2}), score {3}/{4}.",
+billion:"{0} billion",million:"{0} million",
+fTag:"Before you start",fH:"Tell us a little about you",fP:"Please fill in these details before you begin. You must be 18 or older. You only need to do this once.",first:"First name",last:"Last name",email:"Email",age:"Age",gender:"Gender",choose:"Choose…",male:"Male",female:"Female",pnts:"Prefer not to say",country:"Country",chooseC:"Choose your country…",fGo:"Submit and start the test",priv:"Privacy: your name, email, age, gender, country, quiz answers and scores are saved privately for the owner of this website. To have your data deleted, use the feedback box at the bottom of the page.",saving:"Saving…",
+eFirst:"Please enter your first name.",eLast:"Please enter your last name.",eEmail:"Please enter a valid email address.",eAge:"Please enter your age as a number.",eYoung:"Sorry, you must be 18 or older to take this test.",aH:"Please confirm your age",aP:"You must be 18 or older to take this test. Your answers stay on your device and are not saved.",aChk:"I confirm that I am 18 or older.",aGo:"Start the test",eAgeOk:"Please confirm that you are 18 or older.",checking:"Loading…",eGender:"Please choose a gender option.",eCountry:"Please choose your country from the list.",consent:"I agree that my details, answers and scores are saved by the website owner.",eConsent:"Please tick the box to agree before you start.",
+pTag:"Retake Level 2",pay:"Pay $0.99",payOff:"Pay $0.99 (payment link not set up yet)",pDesc:"Retaking Level 2 costs $0.99. Press Pay to open the payment page, then come back here once your payment is done.",paid:"I've paid, retake Level 2",backRes:"Back to my results"},
+ar:{popLabel:"عدد سكان العالم الآن",grow1:"يزداد بمعدل",grow2:"شخص في الثانية",since:"أُضيفوا منذ فتحت هذه الصفحة",lang:"اللغة",supH:"هل استمتعت بالترتيب العالمي؟",supP:"ادعمنا بمبلغ بسيط لنستمر في تطوير الموقع.",supBtn:"ادعمنا ♥",supOff:"رابط الدعم قريبًا",
+fbH:"أرسل لنا رأيك",fbP:"أخبرنا بما أعجبك، أو ما كان غير واضح، أو ما تقترح إضافته.",fbRate:"كيف تقيّم الموقع؟",fbMsg:"رسالتك",fbSend:"إرسال الرأي",fbEmpty:"يرجى كتابة رسالة أولًا.",fbOk:"شكرًا لك! تم إرسال رأيك.",fbFail:"عذرًا، تعذّر إرسال رأيك من هنا.",fbSending:"جارٍ الإرسال…",starAria:"{0} من 5",
+disc:"هذه الأسئلة للتسلية فقط. لا تعني أي شيء في الحياة، ولا تحدد من أنت.",
+h1:"أين تقف بين جميع سكان العالم؟",intro:"مستويان من الأسئلة عن تعليمك ومهاراتك وسعادتك وصحتك وعائلتك ومالك. المستوى الأول يخبرك في أي مليار أنت، والمستوى الثاني يكشف ترتيبك الدقيق بين جميع سكان العالم.",go:"ابدأ الأسئلة",
+statsH:"إحصائياتك",statsP:"كيف تقارن نتيجتك بجميع سكان العالم.",curveAria:"منحنى جرسي للنتائج يوضح موقعك",
+noteB:"كيف يُحسب ترتيبك.",noteT:"كل إجابة تُحتسب من 0 إلى 4. يعطي المستوى الأول مجموعًا من 40 يُقارن بمنحنى جرسي مفترض (المتوسط 24، والانحراف 6.5). ويضيف المستوى الثاني أحد عشر سؤالًا آخر ليصبح المجموع من 84 (المتوسط 50، والانحراف 11.5). يتحوّل موقعك على المنحنى إلى نسبة مئوية تُطبَّق على عدد سكان العالم المباشر. هذه أداة للمتعة والتأمل والوعي الذاتي، وليست اختبارًا سريريًا ولا مقياسًا حقيقيًا لقيمة أي شخص. تُحفظ بياناتك وإجاباتك لدى منشئ هذا الموقع.",
+foot:"يُحسب عدد السكان المباشر بالاستيفاء من توقعات الأمم المتحدة لسكان العالم 2024 (8,300,678,395 في 1 يوليو 2026، و8,369,094,344 في 1 يوليو 2027).",footLink:"توقعات الأمم المتحدة لسكان العالم",
+level:"المستوى {0}",qOf:"السؤال {0} من {1}",answered:"أجبت عن {0}",answersAria:"الإجابات",hintChoose:"اختر إجابة (أو اضغط 1–5)",hintConfirm:"اضغط تأكيد أو Enter لاعتماد إجابتك",back:"رجوع",confirm:"تأكيد",confirmSee:"تأكيد وعرض نتيجتي",
+avg:"المتوسط",you:"أنت ({0})",higher:"عدد من حصلوا على نتيجة أعلى منك",lower:"عدد من تفوّقت عليهم",above:"نقاط فوق المتوسط المقدَّر ({0})",below:"نقاط تحت المتوسط المقدَّر ({0})",chance:"احتمال أن يحصل شخص عشوائي على نتيجة أعلى منك",
+tag1:"نتيجة المستوى الأول: المليار الذي تنتمي إليه",tag2:"نتيجة المستوى الثاني: ترتيبك الدقيق في العالم",between:"في مكان ما بين المركز {0} والمركز {1}، ",outOf:"من أصل {0} شخص على قيد الحياة الآن — أنت متقدّم على <b>{1}</b> منهم.",unlock:"أكمل المستوى الثاني لمعرفة ترتيبك الدقيق.",
+scoreBoth:"النتيجة في المستويين",yourScore:"نتيجتك",ofHumanity:"من البشرية",percentile:"المئين",top:"أعلى {0}%",traitBy:"مجال بمجال",strongest:"أقوى سماتك:",grow:"مجال للتحسّن:",notFixed:"كثير من هذه الأمور يمكن أن يتغيّر مع الوقت، ولا يحدد أي منها قيمتك.",
+retake2:"إعادة المستوى الثاني (0.99$)",retake1:"إعادة المستوى الأول",retakeUsed:"تم استخدام إعادة المستوى الأول",startL2:"ابدأ المستوى الثاني ←",copy:"انسخ نتيجتي",usedHint:"لقد استخدمت فرصة إعادة المستوى الأول الوحيدة.",copied:"تم النسخ",copyFail:"النسخ غير مسموح هنا",
+share:"ترتيبي في العالم على \"الترتيب العالمي\": {0} من أصل {1} شخص ({2})، النتيجة {3}/{4}.",
+billion:"{0} مليار",million:"{0} مليون",
+fTag:"قبل أن تبدأ",fH:"أخبرنا قليلًا عن نفسك",fP:"يرجى تعبئة هذه البيانات قبل البدء. يجب أن يكون عمرك 18 عامًا أو أكثر. ستحتاج إلى ذلك مرة واحدة فقط.",first:"الاسم الأول",last:"اسم العائلة",email:"البريد الإلكتروني",age:"العمر",gender:"الجنس",choose:"اختر…",male:"ذكر",female:"أنثى",pnts:"أفضّل عدم الإجابة",country:"البلد",chooseC:"اختر بلدك…",fGo:"إرسال وبدء الاختبار",priv:"الخصوصية: يُحفظ اسمك وبريدك الإلكتروني وعمرك وجنسك وبلدك وإجاباتك ونتائج اختبارك بشكل خاص لدى صاحب هذا الموقع. لحذف بياناتك، استخدم مربع الآراء في أسفل الصفحة.",saving:"جارٍ الحفظ…",
+eFirst:"يرجى إدخال اسمك الأول.",eLast:"يرجى إدخال اسم العائلة.",eEmail:"يرجى إدخال بريد إلكتروني صحيح.",eAge:"يرجى إدخال عمرك كرقم.",eYoung:"عذرًا، يجب أن يكون عمرك 18 عامًا أو أكثر لإجراء هذا الاختبار.",aH:"يرجى تأكيد عمرك",aP:"يجب أن يكون عمرك 18 عامًا أو أكثر لإجراء هذا الاختبار. تبقى إجاباتك على جهازك ولا تُحفظ.",aChk:"أؤكد أن عمري 18 عامًا أو أكثر.",aGo:"ابدأ الاختبار",eAgeOk:"يرجى تأكيد أن عمرك 18 عامًا أو أكثر.",checking:"جارٍ التحميل…",eGender:"يرجى اختيار الجنس.",eCountry:"يرجى اختيار بلدك من القائمة.",consent:"أوافق على أن يحفظ صاحب الموقع بياناتي وإجاباتي ونتائجي.",eConsent:"يرجى وضع علامة في المربع للموافقة قبل البدء.",
+pTag:"إعادة المستوى الثاني",pay:"ادفع 0.99$",payOff:"ادفع 0.99$ (لم يتم إعداد رابط الدفع بعد)",pDesc:"تكلفة إعادة المستوى الثاني 0.99$. اضغط ادفع لفتح صفحة الدفع، ثم عد إلى هنا بعد إتمام الدفع.",paid:"دفعت، أعد المستوى الثاني",backRes:"العودة إلى نتيجتي"}};
+const ORD_AR=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر'];
+
+let lang='en';
+try{const s=localStorage.getItem('wys-lang');lang=s==='ar'||s==='en'?s:((navigator.language||'').toLowerCase().startsWith('ar')?'ar':'en')}catch(e){}
+const t=(k,...a)=>{let s=(T[lang]&&T[lang][k])||T.en[k]||k;a.forEach((v,i)=>{s=s.split('{'+i+'}').join(v)});return s};
+const lv=l=>QS[lang][l?'L2':'L1'];
+const SC=[{mean:24,sd:6.5,max:40},{mean:50,sd:11.5,max:84}],KEY='wys-v3';
+// Paste your own $0.99 payment link here (Stripe Payment Link, PayPal.me, etc.)
+const PAY_LINK='';
+// Paste your own tip link here (PayPal.me, Buy Me a Coffee, etc.)
+const TIP_LINK='';
+const A0={t:Date.UTC(2026,6,1),p:8300678395},A1={t:Date.UTC(2027,6,1),p:8369094344};
+const rate=(A1.p-A0.p)/(A1.t-A0.t);
+const popAt=x=>Math.round(A0.p+(x-A0.t)*rate);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const popEl=document.getElementById('pop'),sinceEl=document.getElementById('since');
+const opened=Date.now();
+document.getElementById('ps').textContent=(rate*1000).toFixed(1);
+const tick=()=>{const n=Date.now();popEl.textContent=fmt(popAt(n));sinceEl.textContent=fmt((n-opened)*rate)};
+tick();setInterval(tick,200);
+
+const RESET_HASH='#fresh-start-7319';
+function freshStart(){try{['wys-age-ok','wys-v3','wys-v2','wys-profile','wys-l1-retakes','wys-answers-v1','wys-exact'].forEach(k=>localStorage.removeItem(k))}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+if(location.hash===RESET_HASH)freshStart();
+addEventListener('hashchange',()=>{if(location.hash===RESET_HASH){freshStart();location.reload()}});
+
+const blank=n=>Array(n).fill(null);const B0=()=>blank(10),B1=()=>blank(11);
+let A=[B0(),B1()],lvl=0,Q,ans,MEAN,SD,MAXS,cur=0,view='q';
+function setLevel(l){lvl=l;Q=lv(l);ans=A[l];MEAN=SC[l].mean;SD=SC[l].sd;MAXS=SC[l].max;const f=ans.indexOf(null);cur=f<0?Q.length:f}
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.A)&&s.A.length===2&&Array.isArray(s.A[0])&&s.A[0].length===10&&Array.isArray(s.A[1])&&s.A[1].length===11){A=s.A;lvl=s.lvl===1?1:0}}catch(e){}
+setLevel(lvl);
+let sel=cur<Q.length?ans[cur]:null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({lvl,A}))}catch(e){}};
+const sum=a=>a.reduce((s,x)=>s+(x||0),0);
+
+const qz=document.getElementById('quiz');
+const erf=x=>{const s=Math.sign(x);x=Math.abs(x);const k=1/(1+.3275911*x);const y=1-(((((1.061405429*k-1.453152027)*k)+1.421413741)*k-.284496736)*k+.254829592)*k*Math.exp(-x*x);return s*y};
+const cdf=z=>.5*(1+erf(z/Math.SQRT2));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const statsEl=document.getElementById('stats'),curve=document.getElementById('curve');
+let curveScore=null;
+const pdf=x=>Math.exp(-(((x-MEAN)/SD)**2)/2);
+function drawCurve(){
+  if(curveScore==null)return;
+  const W=curve.clientWidth,H=curve.clientHeight;if(!W||!H)return;
+  const pl=10,pr=10,pt=28,pb=30,X=v=>pl+v/MAXS*(W-pl-pr),Y=v=>pt+(1-v)*(H-pt-pb);
+  let line='',area='M'+X(0)+','+Y(0);
+  for(let v=0;v<=MAXS;v+=MAXS/80){const p=X(v)+','+Y(pdf(v));line+=(v?'L':'M')+p;if(v<=curveScore)area+='L'+p}
+  area+='L'+X(curveScore)+','+Y(0)+'Z';
+  const sx=X(curveScore),ax=X(MEAN),small=W<380;
+  const ticks=[0,.25,.5,.75,1].map(f=>f*MAXS).map(t=>'<text x="'+X(t)+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" fill="var(--mut)">'+t+'</text>').join('');
+  const youAnchor=sx<50?'start':sx>W-50?'end':'middle';
+  curve.innerHTML='<defs><linearGradient id="ga" x1="0" x2="1"><stop offset="0" stop-color="#6d28d9" stop-opacity=".25"/><stop offset="1" stop-color="#ff2d78" stop-opacity=".55"/></linearGradient></defs>'+
+   '<path d="'+area+'" fill="url(#ga)"/><path d="'+line+'" fill="none" stroke="var(--plum)" stroke-width="2.5"/>'+
+   '<line x1="'+X(0)+'" x2="'+X(MAXS)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="var(--line)"/>'+
+   '<line x1="'+ax+'" x2="'+ax+'" y1="'+Y(1)+'" y2="'+Y(0)+'" stroke="var(--mut)" stroke-dasharray="4 4"/>'+
+   (Math.abs(ax-sx)>60?'<text x="'+ax+'" y="'+(Y(1)-8)+'" text-anchor="middle" font-size="12" fill="var(--mut)">'+esc(t('avg'))+'</text>':'')+
+   '<line x1="'+sx+'" x2="'+sx+'" y1="'+(pt-6)+'" y2="'+Y(0)+'" stroke="var(--acc)" stroke-width="3"/>'+
+   '<circle cx="'+sx+'" cy="'+Y(pdf(curveScore))+'" r="6" fill="var(--acc)" stroke="#fff" stroke-width="2"/>'+
+   '<text x="'+sx+'" y="'+(pt-10)+'" text-anchor="'+youAnchor+'" font-size="13" font-weight="700" fill="var(--acc)">'+esc(t('you',curveScore))+'</text>'+
+   (small?'':ticks);
+}
+const curveRO=new ResizeObserver(drawCurve);curveRO.observe(curve);
+function hideStats(){statsEl.hidden=true;curveScore=null}
+
+var applyStatic=function(){
+  const r=document.documentElement;r.lang=lang;r.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n)});
+  curve.setAttribute('aria-label',t('curveAria'));
+  document.getElementById('langSel').value=lang;
+};
+
+function renderQ(){
+  if(cur>=Q.length)return renderResult();
+  view='q';
+  const it=Q[cur],done=ans.filter(a=>a!==null).length;
+  qz.innerHTML='<div class="prog"><span><b style="color:var(--acc)">'+esc(t('level',lvl+1))+'</b> · '+esc(t('qOf',cur+1,Q.length))+'</span><span>'+esc(t('answered',done))+'</span></div>'+
+   '<div class="bar"><i style="width:'+(done/Q.length*100)+'%"></i></div>'+
+   '<div class="tag">'+esc(it.t)+'</div><h2>'+esc(it.q)+'</h2>'+
+   '<div class="opts" role="radiogroup" aria-label="'+esc(t('answersAria'))+'">'+it.o.map((o,i)=>'<button class="opt'+(sel===i?' on':'')+'" role="radio" aria-checked="'+(sel===i)+'" data-i="'+i+'"><kbd>'+(i+1)+'</kbd><span>'+esc(o)+'</span></button>').join('')+'</div>'+
+   '<div class="nav"><button class="btn" id="back"'+(cur===0?' disabled':'')+'>'+esc(t('back'))+'</button><span class="hint">'+esc(sel===null?t('hintChoose'):t('hintConfirm'))+'</span>'+
+   '<button class="btn pri" id="next"'+(sel===null?' disabled':'')+'>'+esc(cur===Q.length-1?t('confirmSee'):t('confirm'))+'</button></div>';
+}
+function pick(i){sel=i;renderQ()}
+function confirmAns(){if(sel===null)return;ans[cur]=sel;save();cur++;sel=cur<Q.length?ans[cur]:null;renderQ()}
+
+let lastText='',savedL2=false;
+const RKEY='wys-l1-retakes';
+const retakesUsed=()=>{try{return +(localStorage.getItem(RKEY)||0)}catch(e){return 0}};
+const canRetake=()=>retakesUsed()<1;
+const ordEn=n=>n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:n%10]||'th');
+const rough=n=>n>=1e9?t('billion',(n/1e9).toFixed(1)):n>=1e6?t('million',Math.round(n/1e6)):fmt(n);
+const bucket=r=>{const b=Math.floor((r-1)/1e9)+1;return lang==='ar'?'في المليار '+(ORD_AR[b-1]||b):'In the '+ordEn(b)+' billion'};
+const num=s=>'<bdi dir="ltr">'+s+'</bdi>';
+const bucketSub=r=>{const b=Math.floor((r-1)/1e9);const hs=lang==='ar'?'':'#';return t('between',num(hs+fmt(b*1e9+1)),num(hs+fmt((b+1)*1e9)))};
+function renderResult(){
+  view='res';
+  const ex=lvl===1;
+  const total=ex?sum(A[0])+sum(A[1]):sum(ans);
+  const pct=Math.min(.99999,Math.max(.00001,cdf((total-MEAN)/SD)));
+  const pop=popAt(Date.now());
+  const rank=Math.max(1,Math.round((1-pct)*pop));
+  const ahead=pop-rank;
+  const topP=(1-pct)*100;
+  const topTxt=t('top',topP<1?topP.toFixed(2):Math.ceil(topP));
+  statsEl.hidden=false;curveScore=total;
+  const above=rank-1,beatChance=(1-pct)*100;
+  document.getElementById('sg').innerHTML=
+   '<div><b>'+(ex?num(fmt(above)):esc(rough(above)))+'</b><small>'+esc(t('higher'))+'</small></div>'+
+   '<div><b>'+(ex?num(fmt(ahead)):esc(rough(ahead)))+'</b><small>'+esc(t('lower'))+'</small></div>'+
+   '<div><b>'+num((total>=MEAN?'+':'')+(total-MEAN))+'</b><small>'+esc(t(total>=MEAN?'above':'below',MEAN))+'</small></div>'+
+   '<div><b>'+num((beatChance<1?beatChance.toFixed(2):Math.round(beatChance))+'%')+'</b><small>'+esc(t('chance'))+'</small></div>';
+  requestAnimationFrame(drawCurve);
+  const traits=(ex?lv(0).concat(lv(1)):lv(0)).map((q,i)=>({t:q.t,v:(ex?A[0].concat(A[1]):A[0])[i]||0}));
+  const best=traits.filter(x=>x.v===Math.max(...traits.map(y=>y.v))).map(x=>x.t);
+  const low=traits.filter(x=>x.v===Math.min(...traits.map(y=>y.v))).map(x=>x.t);
+  const sep=lang==='ar'?'، ':', ';
+  lastText=t('share',ex?'#'+fmt(rank):(lang==='ar'?bucket(rank):bucket(rank).toLowerCase()),fmt(pop),topTxt,total,MAXS);
+  if(ex&&!savedL2){savedL2=true;const pr=getProfile();if(pr)saveRecord(pr,{level1Score:sum(A[0]),level2Score:sum(A[1]),totalScore:total,exactRank:rank,answers:A[0].concat(A[1])},false)}
+  qz.innerHTML='<style>.res .big{font:800 clamp(34px,6vw,56px)/1.15 Sora,Cairo,sans-serif;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.res .of{font-size:17px;margin:6px 0 18px}.res .kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:22px}.res .kp div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.res .kp b{display:block;font:800 22px Sora,Cairo,sans-serif}.res .kp small{color:var(--mut);font-size:13px}.tr{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:14px;margin:7px 0}.tr .m{height:10px;background:var(--line);border-radius:6px;overflow:hidden}.tr .m i{display:block;height:100%;background:var(--grad)}.tr em{font-style:normal;text-align:end;color:var(--mut);font-variant-numeric:tabular-nums}.res p{margin:14px 0 0;font-size:15px}@media(max-width:480px){.res .kp{grid-template-columns:minmax(0,1fr)}.tr{grid-template-columns:7.5em minmax(0,1fr) 2.2em}}</style>'+
+   '<div class="res"><div class="tag">'+esc(t(ex?'tag2':'tag1'))+'</div>'+
+   '<div class="big">'+(ex?'<span dir="ltr">#'+fmt(rank)+'</span>':esc(bucket(rank)))+'</div>'+
+   '<div class="of">'+(ex?'':bucketSub(rank))+t('outOf',num(fmt(pop)),ex?num(fmt(ahead)):esc(rough(ahead)))+'</div>'+(ex?'':'<div class="hint" style="margin:-8px 0 18px">'+esc(t('unlock'))+'</div>')+
+   '<div class="kp"><div><b>'+num(total+'/'+MAXS)+'</b><small>'+esc(t(ex?'scoreBoth':'yourScore'))+'</small></div><div><b>'+esc(topTxt)+'</b><small>'+esc(t('ofHumanity'))+'</small></div><div><b>'+(pct*100).toFixed(1)+'</b><small>'+esc(t('percentile'))+'</small></div></div>'+
+   '<h3 style="font-size:18px;margin-bottom:6px">'+esc(t('traitBy'))+'</h3>'+
+   traits.map(x=>'<div class="tr"><span>'+esc(x.t)+'</span><span class="m"><i style="width:'+(x.v/4*100)+'%"></i></span><em>'+num(x.v+'/4')+'</em></div>').join('')+
+   '<p><b>'+esc(t('strongest'))+'</b> '+esc(best.join(sep))+'. <b>'+esc(t('grow'))+'</b> '+esc(low.join(sep))+'. '+esc(t('notFixed'))+'</p>'+
+   '<div class="nav">'+(ex?'<button class="btn" id="retake2">'+esc(t('retake2'))+'</button>':(canRetake()?'<button class="btn" id="retake">'+esc(t('retake1'))+'</button>':'<button class="btn" disabled>'+esc(t('retakeUsed'))+'</button>')+'<button class="btn pri" id="lvl2">'+esc(t('startL2'))+'</button>')+'<button class="btn" id="copy">'+esc(t('copy'))+'</button></div>'+(ex||canRetake()?'':'<div class="hint" style="margin-top:10px">'+esc(t('usedHint'))+'</div>')+'<div class="disc2">'+esc(t('disc'))+'</div></div>';
+}
+
+const COUNTRIES=["Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria", "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bhutan", "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria", "Burkina Faso", "Burundi", "Cabo Verde", "Cambodia", "Cameroon", "Canada", "Central African Republic", "Chad", "Chile", "China", "Colombia", "Comoros", "Congo", "Costa Rica", "Côte d'Ivoire", "Croatia", "Cuba", "Cyprus", "Czechia", "Democratic Republic of the Congo", "Denmark", "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", "Estonia", "Eswatini", "Ethiopia", "Fiji", "Finland", "France", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", "Greece", "Grenada", "Guatemala", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Honduras", "Hungary", "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy", "Jamaica", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Kosovo", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", "Lithuania", "Luxembourg", "Madagascar", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Mauritania", "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Morocco", "Mozambique", "Myanmar", "Namibia", "Nauru", "Nepal", "Netherlands", "New Zealand", "Nicaragua", "Niger", "Nigeria", "North Korea", "North Macedonia", "Norway", "Oman", "Pakistan", "Palau", "Palestine", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", "Poland", "Portugal", "Qatar", "Romania", "Russia", "Rwanda", "Saint Kitts and Nevis", "Saint Lucia", "Saint Vincent and the Grenadines", "Samoa", "San Marino", "São Tomé and Príncipe", "Saudi Arabia", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", "South Korea", "South Sudan", "Spain", "Sri Lanka", "Sudan", "Suriname", "Sweden", "Switzerland", "Syria", "Taiwan", "Tajikistan", "Tanzania", "Thailand", "Timor-Leste", "Togo", "Tonga", "Trinidad and Tobago", "Tunisia", "Turkey", "Turkmenistan", "Tuvalu", "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Uzbekistan", "Vanuatu", "Vatican City", "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe"];
+let dbP=null,userP=null,pending=null;
+try{dbP=window.claude&&claude.use?claude.use('db'):null;userP=window.claude&&claude.use?claude.use('user'):null}catch(e){}
+function renderForm(next){
+  view='form';pending=next;
+  const keep={};document.querySelectorAll('#fm input,#fm select').forEach(el=>{keep[el.id]=el.type==='checkbox'?el.checked:el.value});
+  qz.innerHTML='<div class="pay"><div class="tag">'+esc(t('fTag'))+'</div><h2>'+esc(t('fH'))+'</h2>'+
+   '<p>'+esc(t('fP'))+'</p>'+
+   '<form class="fm" id="fm" novalidate>'+
+   '<label>'+esc(t('first'))+'<input type="text" id="f-first" autocomplete="given-name" required maxlength="40"></label>'+
+   '<label>'+esc(t('last'))+'<input type="text" id="f-last" autocomplete="family-name" required maxlength="40"></label>'+
+   '<label class="full">'+esc(t('email'))+'<input type="email" id="f-email" dir="ltr" autocomplete="email" required placeholder="you@example.com"></label>'+
+   '<label>'+esc(t('age'))+'<input type="number" id="f-age" inputmode="numeric" min="18" max="120" required></label>'+
+   '<label>'+esc(t('gender'))+'<select id="f-gender" required><option value="">'+esc(t('choose'))+'</option><option value="Male">'+esc(t('male'))+'</option><option value="Female">'+esc(t('female'))+'</option><option value="Prefer not to say">'+esc(t('pnts'))+'</option></select></label>'+
+   '<label class="full">'+esc(t('country'))+'<select id="f-country" required><option value="">'+esc(t('chooseC'))+'</option>'+COUNTRIES.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select></label>'+
+   '<label class="full consent"><input type="checkbox" id="f-consent" required><span>'+esc(t('consent'))+'</span></label>'+
+   '<div class="full err" id="f-err" role="alert"></div>'+
+   '<div class="full nav" style="margin-top:0;justify-content:flex-end"><button type="submit" class="btn pri" id="f-go">'+esc(t('fGo'))+'</button></div>'+
+   '</form><div class="priv">'+esc(t('priv'))+'</div></div>';
+  Object.keys(keep).forEach(id=>{const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=keep[id];else el.value=keep[id]});
+  document.getElementById('fm').addEventListener('submit',submitForm);
+}
+async function submitForm(ev){
+  ev.preventDefault();
+  const v=id=>document.getElementById(id).value.trim();
+  const firstName=v('f-first'),lastName=v('f-last'),email=v('f-email'),age=+v('f-age'),gender=v('f-gender'),country=v('f-country'),err=document.getElementById('f-err');
+  if(!firstName)return err.textContent=t('eFirst');
+  if(!lastName)return err.textContent=t('eLast');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return err.textContent=t('eEmail');
+  if(!Number.isInteger(age)||age<1||age>120)return err.textContent=t('eAge');
+  if(age<18)return err.textContent=t('eYoung');
+  if(!gender)return err.textContent=t('eGender');
+  if(!COUNTRIES.includes(country))return err.textContent=t('eCountry');
+  if(!document.getElementById('f-consent').checked)return err.textContent=t('eConsent');
+  err.textContent='';const btn=document.getElementById('f-go');btn.disabled=true;btn.textContent=t('saving');
+  const prof={firstName,lastName,email,age,gender,country,language:lang,consent:true,consentAt:new Date().toString()};
+  try{localStorage.setItem('wys-profile',JSON.stringify(prof))}catch(e){}
+  go(pending,prof);
+}
+function renderPay(){
+  view='pay';
+  const pay=PAY_LINK?'<a class="btn pri" href="'+esc(PAY_LINK)+'" target="_blank" rel="noopener">'+esc(t('pay'))+'</a>':'<span class="btn pri off" aria-disabled="true">'+esc(t('payOff'))+'</span>';
+  qz.innerHTML='<div class="pay pay2"><div class="tag">'+esc(t('pTag'))+'</div><div class="price" dir="ltr">$0.99</div>'+
+   '<p>'+esc(t('pDesc'))+'</p>'+
+   '<div class="acts">'+pay+'<button class="btn" id="paid">'+esc(t('paid'))+'</button><button class="btn" id="cancel" style="border-color:transparent">'+esc(t('backRes'))+'</button></div></div>';
+}
+function getProfile(){try{const p=JSON.parse(localStorage.getItem('wys-profile')||'null');return p&&p.email&&p.firstName?p:null}catch(e){return null}}
+async function saveRecord(prof,extra,isRetake){
+  if(!prof)return;
+  try{
+    const db=dbP&&await Promise.race([dbP,new Promise(r=>setTimeout(()=>r(null),8000))]);
+    const user=db&&userP&&await userP;
+    if(!db||!user)return;
+    const id=await user.id(),ref=db.doc('retakes/'+id);
+    let old={};try{const s=await ref.get();if(s.exists)old=s.data()}catch(e){}
+    await ref.set({...old,...prof,...extra,retakes:(old.retakes||0)+(isRetake?1:0),at:new Date().toString()});
+  }catch(e){}
+}
+function go(next,prof){
+  if(next==='start'){saveRecord(prof,{},false);renderQ();qz.scrollIntoView({block:'start'});const f=qz.querySelector('.opt');if(f)f.focus({preventScroll:true});return}
+  if(next==='l2'){saveRecord(prof,{level1Score:sum(A[0])},false);A[1]=B1();savedL2=false;setLevel(1)}
+  else{if(!canRetake())return renderResult();try{localStorage.setItem(RKEY,String(retakesUsed()+1))}catch(e){};saveRecord(prof,{},true);A=[B0(),B1()];savedL2=false;setLevel(0)}
+  sel=null;save();hideStats();renderQ();
+  qz.scrollIntoView({block:'start'});
+}
+let canSave=null;
+const ageOk=()=>{try{return localStorage.getItem('wys-age-ok')==='1'}catch(e){return false}};
+const within=(p,ms,v)=>Promise.race([p||Promise.resolve(v),new Promise(r=>setTimeout(()=>r(v),ms))]);
+async function detectSave(){
+  if(canSave!==null)return canSave;
+  try{
+    const db=await within(dbP,4000,null);const u=db&&await within(userP,3000,null);
+    if(!db||!u)canSave=false;
+    else{let w=null;try{w=await u.can('data.write')}catch(e){}canSave=w!==false}
+  }catch(e){canSave=false}
+  return canSave;
+}
+function renderAge(next){
+  view='age';pending=next;
+  qz.innerHTML='<div class="pay"><div class="tag">'+esc(t('fTag'))+'</div><h2>'+esc(t('aH'))+'</h2><p>'+esc(t('aP'))+'</p>'+
+   '<form class="fm" id="ageFm" novalidate><label class="full consent"><input type="checkbox" id="a-ok"><span>'+esc(t('aChk'))+'</span></label>'+
+   '<div class="full err" id="a-err" role="alert"></div>'+
+   '<div class="full nav" style="margin-top:0;justify-content:flex-end"><button type="submit" class="btn pri">'+esc(t('aGo'))+'</button></div></form></div>';
+  document.getElementById('ageFm').addEventListener('submit',e=>{e.preventDefault();if(!document.getElementById('a-ok').checked){document.getElementById('a-err').textContent=t('eAgeOk');return}try{localStorage.setItem('wys-age-ok','1')}catch(x){}go(pending,null)});
+}
+async function need(next){
+  const pr=getProfile();if(pr)return go(next,pr);
+  if(next!=='start'&&ageOk()&&canSave===false)return go(next,null);
+  qz.innerHTML='<div class="ownempty">'+esc(t('checking'))+'</div>';
+  const ok=await detectSave();
+  if(ok)renderForm(next);else if(next!=='start'&&ageOk())go(next,null);else renderAge(next);
+}
+function rerender(){Q=lv(lvl);if(view==='age')renderAge(pending);else if(view==='form')renderForm(pending);else if(view==='pay')renderPay();else renderQ();drawCurve()}
+document.getElementById('langSel').addEventListener('change',e=>{lang=e.target.value==='ar'?'ar':'en';try{localStorage.setItem('wys-lang',lang)}catch(x){}applyStatic();rerender()});
+qz.addEventListener('click',e=>{
+  const o=e.target.closest('.opt');if(o)return pick(+o.dataset.i);
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='back'&&cur>0){cur--;sel=ans[cur];renderQ()}
+  else if(b.id==='next'){confirmAns()}
+  else if(b.id==='retake'){if(canRetake()&&lvl===0)need('retake')}
+  else if(b.id==='retake2'&&lvl===1){renderPay()}
+  else if(b.id==='paid'&&lvl===1){const pr=getProfile();if(pr)saveRecord(pr,{paidLevel2Retakes:1},false);A[1]=B1();savedL2=false;setLevel(1);sel=null;save();hideStats();renderQ();qz.scrollIntoView({block:'start'})}
+  else if(b.id==='lvl2'){need('l2')}
+  else if(b.id==='cancel'){renderResult()}
+  else if(b.id==='copy'){navigator.clipboard.writeText(lastText).then(()=>{b.textContent=t('copied')},()=>{b.textContent=t('copyFail')})}
+});
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('main').hidden||document.getElementById('fm')||document.getElementById('ageFm')||view!=='q'||cur>=Q.length||e.target.closest('input,textarea,select'))return;
+  const n=+e.key;if(n>=1&&n<=5)pick(n-1);
+  else if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();confirmAns()}
+  else if(e.key==='ArrowLeft'&&cur>0&&lang!=='ar'){cur--;sel=ans[cur];renderQ()}
+  else if(e.key==='ArrowRight'&&cur>0&&lang==='ar'){cur--;sel=ans[cur];renderQ()}
+});
+document.getElementById('go').addEventListener('click',e=>{e.preventDefault();document.getElementById('main').hidden=false;if(!getProfile()&&!ageOk()&&!document.getElementById('fm')&&!document.getElementById('ageFm'))need('start');qz.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});const f=qz.querySelector('input,.opt,button');if(f)setTimeout(()=>f.focus({preventScroll:true}),400)});
+let stars=0;
+const starsEl=document.getElementById('stars'),fbStatus=document.getElementById('fbStatus');
+function drawStars(){starsEl.innerHTML=[1,2,3,4,5].map(n=>'<button type="button" class="star'+(n<=stars?' on':'')+'" role="radio" aria-checked="'+(n===stars)+'" aria-label="'+esc(t('starAria',n))+'" data-n="'+n+'">★</button>').join('')}
+starsEl.addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;stars=+b.dataset.n;drawStars()});
+document.getElementById('fbForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const txt=document.getElementById('fbText').value.trim(),btn=document.getElementById('fbSend');
+  fbStatus.className='fbmsg';
+  if(!txt){fbStatus.classList.add('bad');fbStatus.textContent=t('fbEmpty');return}
+  btn.disabled=true;fbStatus.textContent=t('fbSending');
+  let ok=false;
+  try{
+    const db=dbP&&await Promise.race([dbP,new Promise(r=>setTimeout(()=>r(null),8000))]);
+    const user=db&&userP&&await userP;
+    if(db&&user){
+      const id=await user.id(),ref=db.doc('feedback/'+id);
+      let items=[];try{const s=await ref.get();if(s.exists&&Array.isArray(s.data().items))items=s.data().items.slice()}catch(x){}
+      const pr=getProfile();
+      items.push({message:txt,stars,language:lang,at:new Date().toString()});
+      await ref.set({name:pr?pr.firstName+' '+pr.lastName:'',email:pr?pr.email:'',items:items.slice(-50)});
+      ok=true;
+    }
+  }catch(x){ok=false}
+  btn.disabled=false;
+  if(ok){fbStatus.classList.add('ok');fbStatus.textContent=t('fbOk');document.getElementById('fbText').value='';stars=0;drawStars()}
+  else{fbStatus.classList.add('bad');fbStatus.textContent=t('fbFail')}
+});
+const _applyStatic=applyStatic;
+function drawSup(){document.getElementById('supBtn').innerHTML=TIP_LINK?'<a class="btn pri" href="'+esc(TIP_LINK)+'" target="_blank" rel="noopener">'+esc(t('supBtn'))+'</a>':'<span class="btn pri off" aria-disabled="true">'+esc(t('supOff'))+'</span>'}
+applyStatic=function(){_applyStatic();drawStars();drawSup();fbStatus.textContent=''};
+applyStatic();
+renderQ();
+}
+</script>
+</body>
+</html>

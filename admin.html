@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>World Ranking – Owner data</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff8fc;--ink:#1d1030;--mut:#5e4f75;--line:#f1dcef;--card:#fff;--grad:linear-gradient(110deg,#6d28d9,#c026d3 45%,#ff2d78 75%,#ff8a3d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:var(--grad);color:#fff;padding:22px max(4vw,16px)}
+header h1{font:800 26px Sora,Inter,sans-serif;margin:0}
+header p{margin:4px 0 0;opacity:.9}
+main{padding:22px max(4vw,16px);max-width:1300px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.btn{min-height:42px;padding:8px 18px;border-radius:999px;border:1.5px solid #6d28d9;background:transparent;color:#6d28d9;font:600 14px Inter,sans-serif;cursor:pointer}
+.btn.pri{background:var(--grad);border-color:transparent;color:#fff}
+.btn.del{border-color:#e11d48;color:#e11d48;min-height:32px;padding:4px 12px;font-size:13px}
+.msg{color:var(--mut)}
+h2{font:800 19px Sora,Inter,sans-serif;margin:22px 0 8px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{background:#f7eefc;font-weight:700}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.wrap{white-space:normal;min-width:240px}
+</style>
+</head>
+<body>
+<header><h1>World Ranking – Owner data</h1><p>Only the owner's Google account can read this data.</p></header>
+<main>
+  <div class="bar">
+    <button class="btn pri" id="signIn">Sign in with Google</button>
+    <button class="btn" id="refresh" hidden>Refresh</button>
+    <button class="btn" id="csvP" hidden>Download participants (CSV)</button>
+    <button class="btn" id="csvF" hidden>Download feedback (CSV)</button>
+    <button class="btn" id="signOut" hidden>Sign out</button>
+    <span class="msg" id="msg"></span>
+  </div>
+  <div id="out"></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ==== Paste the SAME Firebase config as in index.html, and your own Google email ==== */
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyB9hhjdNQSa4wVHpYsKKNZzcPK_qHJytzQ",
+  authDomain:"the-worldranking.firebaseapp.com",
+  projectId:"the-worldranking",
+  storageBucket:"the-worldranking.firebasestorage.app",
+  messagingSenderId:"366981389966",
+  appId:"1:366981389966:web:e44e9a531eed0ee513b3df"
+};
+const OWNER_EMAIL="hazemzoma1441@gmail.com";
+
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const cell=(v,c)=>'<td'+(c?' class="'+c+'"':'')+'>'+esc(v==null||v===''?'—':v)+'</td>';
+let P=[],F=[];
+if(!window.firebase){$('msg').textContent='Could not load Firebase. Check your internet connection and reload.';$('signIn').hidden=true}
+else if(String(FIREBASE_CONFIG.apiKey).startsWith('PASTE')){$('msg').textContent='Paste your Firebase config into admin.html first (see README.md).';$('signIn').hidden=true}
+else{
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const auth=firebase.auth(),fs=firebase.firestore();
+  $('signIn').onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>{$('msg').textContent='Sign-in failed: '+e.message});
+  $('signOut').onclick=()=>auth.signOut();
+  $('refresh').onclick=load;
+  auth.onAuthStateChanged(u=>{
+    const owner=u&&!u.isAnonymous&&u.email&&u.email.toLowerCase()===OWNER_EMAIL.toLowerCase();
+    $('signIn').hidden=!!owner;['refresh','csvP','csvF','signOut'].forEach(id=>$(id).hidden=!owner);
+    if(u&&!u.isAnonymous&&!owner){$('msg').textContent='This Google account is not the owner.';$('out').innerHTML='';return}
+    if(owner)load();else{$('msg').textContent='';$('out').innerHTML=''}
+  });
+  async function load(){
+    $('msg').textContent='Loading…';
+    try{
+      const [rs,fb]=await Promise.all([fs.collection('retakes').get(),fs.collection('feedback').get()]);
+      P=rs.docs.map(d=>({id:d.id,...d.data()}));F=[];
+      fb.docs.forEach(d=>{const x=d.data();(x.items||[]).forEach(it=>F.push({name:x.name,email:x.email,...it}))});
+      render();$('msg').textContent='Updated '+new Date().toLocaleTimeString();
+    }catch(e){$('msg').textContent='Could not load data: '+e.message}
+  }
+  function render(){
+    let o='<h2>Participants ('+P.length+')</h2>';
+    o+=P.length?'<div class="tbl"><table><thead><tr><th>First name</th><th>Last name</th><th>Email</th><th>Age</th><th>Gender</th><th>Country</th><th>Language</th><th>Level 1 (/40)</th><th>Level 2 (/44)</th><th>Total (/84)</th><th>Exact rank</th><th>Retakes</th><th>Agreed</th><th>Last updated</th><th></th></tr></thead><tbody>'+
+      P.map((x,i)=>'<tr>'+cell(x.firstName)+cell(x.lastName)+cell(x.email)+cell(x.age,'num')+cell(x.gender)+cell(x.country)+cell(x.language==='ar'?'Arabic':x.language?'English':'')+cell(x.level1Score,'num')+cell(x.level2Score,'num')+cell(x.totalScore,'num')+cell(x.exactRank!=null?'#'+fmt(x.exactRank):'','num')+cell(x.retakes,'num')+cell(x.consent?'Yes':'No')+cell(x.at)+'<td><button class="btn del" data-i="'+i+'">Delete</button></td></tr>').join('')+'</tbody></table></div>':'<p class="msg">No participants yet.</p>';
+    o+='<h2>Feedback ('+F.length+')</h2>';
+    o+=F.length?'<div class="tbl"><table><thead><tr><th>Name</th><th>Email</th><th>Stars</th><th>Message</th><th>Language</th><th>Sent</th></tr></thead><tbody>'+
+      F.map(x=>'<tr>'+cell(x.name)+cell(x.email)+cell(x.stars?'★'.repeat(x.stars)+' ('+x.stars+')':'')+cell(x.message,'wrap')+cell(x.language==='ar'?'Arabic':'English')+cell(x.at)+'</tr>').join('')+'</tbody></table></div>':'<p class="msg">No feedback yet.</p>';
+    $('out').innerHTML=o;
+  }
+  $('out').addEventListener('click',async e=>{
+    const b=e.target.closest('.del');if(!b)return;const x=P[+b.dataset.i];
+    if(!confirm('Permanently delete '+(x.firstName||'')+' '+(x.lastName||'')+' ('+(x.email||'no email')+') and their feedback? This cannot be undone.'))return;
+    try{await fs.collection('retakes').doc(x.id).delete();await fs.collection('feedback').doc(x.id).delete();load()}catch(err){$('msg').textContent='Delete failed: '+err.message}
+  });
+  const csv=(rows,cols)=>{const q=v=>{v=v==null?'':String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};return '﻿'+[cols.map(c=>q(c[0])).join(',')].concat(rows.map(r=>cols.map(c=>q(r[c[1]])).join(','))).join('\r\n')};
+  const dl=(name,text)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+  $('csvP').onclick=()=>dl('participants.csv',csv(P,[['First name','firstName'],['Last name','lastName'],['Email','email'],['Age','age'],['Gender','gender'],['Country','country'],['Language','language'],['Level 1','level1Score'],['Level 2','level2Score'],['Total','totalScore'],['Exact rank','exactRank'],['Retakes','retakes'],['Agreed','consent'],['Last updated','at']]));
+  $('csvF').onclick=()=>dl('feedback.csv',csv(F,[['Name','name'],['Email','email'],['Stars','stars'],['Message','message'],['Language','language'],['Sent','at']]));
+}
+}
+</script>
+</body>
+</html>
